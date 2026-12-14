@@ -1,4 +1,6 @@
 import json
+import sys
+from pathlib import Path
 from collections import deque
 from statistics import stdev
 
@@ -8,6 +10,11 @@ from portfolio import HOLDINGS, value_and_pnl
 from var import historical_var
 from drawdown import update_drawdown
 from correlation import add_price, current_correlation
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "database"))
+from db import connect, save_risk
+
+connection = connect()
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
@@ -63,6 +70,8 @@ try:
         rho = current_correlation()
         if rho is not None:
             line += f"  corr={rho:+.2f}"
+        volatility = stdev(returns) if len(returns) >= 20 else None
+        save_risk(connection, value, pnl, max_drawdown, var, volatility)
         print(line)
 except KeyboardInterrupt:
     print("Stopping")

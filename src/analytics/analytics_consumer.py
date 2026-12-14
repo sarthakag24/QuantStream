@@ -1,8 +1,15 @@
 import json
+import sys
+from pathlib import Path
 
 from confluent_kafka import Consumer
 
 from indicators import update
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "database"))
+from db import connect, save_analytics
+
+connection = connect()
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
@@ -33,10 +40,11 @@ try:
             continue
 
         result = update(symbol, price, volume)
+        save_analytics(connection, event, result)
 
         line = f"{symbol:6} price={price:.2f}"
         if "return" in result:
-            line += f"  ret={result['return']:+.3%}  log={result['log_return']:+.3%}"
+            line += f"  ret={result['return']:+.3%}"
         if "ma" in result:
             line += f"  MA={result['ma']:.2f}"
         if "volatility" in result:
@@ -48,3 +56,4 @@ except KeyboardInterrupt:
     print("Stopping")
 finally:
     consumer.close()
+    connection.close()
