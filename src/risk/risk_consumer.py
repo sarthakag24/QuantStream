@@ -1,11 +1,13 @@
 import json
 from collections import deque
+from statistics import stdev
 
 from confluent_kafka import Consumer
 
 from portfolio import HOLDINGS, value_and_pnl
 from var import historical_var
 from drawdown import update_drawdown
+from correlation import add_price, current_correlation
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
@@ -32,10 +34,13 @@ try:
         try:
             event = json.loads(message.value())
             symbol = event["symbol"]
-            latest_prices[symbol] = float(event["price"])
+            price = float(event["price"])
+            latest_prices[symbol] = price
         except (ValueError, KeyError, TypeError) as error:
             print(f"Skipped bad event: {error}")
             continue
+
+        add_price(symbol, price)
 
         result = value_and_pnl(latest_prices)
         if result is None or symbol not in HOLDINGS:
@@ -53,6 +58,11 @@ try:
         var = historical_var(returns, value)
         if var is not None:
             line += f"  95% one-step VaR={var:,.2f}"
+        if len(returns) >= 20:
+            line += f"  vol={stdev(returns):.3%}"
+        rho = current_correlation()
+        if rho is not None:
+            line += f"  corr={rho:+.2f}"
         print(line)
 except KeyboardInterrupt:
     print("Stopping")
