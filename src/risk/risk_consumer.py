@@ -1,8 +1,10 @@
 import json
+from collections import deque
 
 from confluent_kafka import Consumer
 
-from portfolio import value_and_pnl
+from portfolio import HOLDINGS, value_and_pnl
+from var import historical_var
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
@@ -13,6 +15,8 @@ consumer = Consumer({
 consumer.subscribe(["market_events"])
 
 latest_prices = {}
+returns = deque(maxlen=100)  # recent portfolio returns
+previous_value = None
 
 try:
     while True:
@@ -25,15 +29,26 @@ try:
 
         try:
             event = json.loads(message.value())
-            latest_prices[event["symbol"]] = float(event["price"])
+            symbol = event["symbol"]
+            latest_prices[symbol] = float(event["price"])
         except (ValueError, KeyError, TypeError) as error:
             print(f"Skipped bad event: {error}")
             continue
 
         result = value_and_pnl(latest_prices)
-        if result is not None:
-            value, pnl = result
-            print(f"Portfolio value={value:,.2f}  P&L={pnl:+,.2f}")
+        if result is None or symbol not in HOLDINGS:
+            continue
+
+        value, pnl = result
+        if previous_value is not None:
+            returns.append((value - previous_value) / previous_value)
+        previous_value = value
+
+        line = f"value={value:,.2f}  P&L={pnl:+,.2f}"
+        var = historical_var(returns, value)
+        if var is not None:
+            line += f"  95% one-step VaR={var:,.2f}"
+        print(line)
 except KeyboardInterrupt:
     print("Stopping")
 finally:
