@@ -1,16 +1,20 @@
 from collections import deque
+from statistics import stdev
 
 WINDOW = 3
-history = {}  # symbol -> last WINDOW prices
+price_history = {}   # symbol -> last WINDOW prices
+return_history = {}  # symbol -> last WINDOW returns
 
 
 def update(symbol, price):
-    prices = history.setdefault(symbol, deque(maxlen=WINDOW))
+    prices = price_history.setdefault(symbol, deque(maxlen=WINDOW))
+    returns = return_history.setdefault(symbol, deque(maxlen=WINDOW))
 
     simple_return = None
     if prices:
         previous = prices[-1]
         simple_return = (price - previous) / previous
+        returns.append(simple_return)
 
     prices.append(price)
 
@@ -18,9 +22,13 @@ def update(symbol, price):
     if len(prices) == WINDOW:
         moving_average = sum(prices) / WINDOW
 
-    return simple_return, moving_average
+    volatility = None
+    if len(returns) == WINDOW:
+        volatility = stdev(returns)
+
+    return simple_return, moving_average, volatility
 
 
 if __name__ == "__main__":
-    for price in [1500, 1530, 1515]:
-        print(price, update("INFY", price))
+    for price in [100, 106, 103.88, 105.9576]:
+        print(price, update("B", price))

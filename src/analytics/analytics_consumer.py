@@ -31,13 +31,15 @@ try:
             print(f"Skipped bad event: {error}")
             continue
 
-        simple_return, moving_average = update(symbol, price)
+        simple_return, moving_average, volatility = update(symbol, price)
 
         line = f"{symbol:6} price={price:.2f}"
         if simple_return is not None:
             line += f"  return={simple_return:+.3%}"
         if moving_average is not None:
             line += f"  MA={moving_average:.2f}"
+        if volatility is not None:
+            line += f"  vol={volatility:.3%}"
         print(line)
 except KeyboardInterrupt:
     print("Stopping")
