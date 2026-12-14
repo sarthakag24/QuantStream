@@ -3,6 +3,7 @@ import json
 from confluent_kafka import Consumer, Producer
 
 from detectors import detect
+from isolation import is_anomaly
 
 SERVERS = {"bootstrap.servers": "localhost:9092", "broker.address.family": "v4"}
 
@@ -31,6 +32,8 @@ try:
             continue
 
         reasons = detect(symbol, price, volume)
+        if is_anomaly(symbol, price, volume):
+            reasons.append("isolation forest")
         if not reasons:
             continue
 
