@@ -25,21 +25,24 @@ try:
             event = json.loads(message.value())
             symbol = event["symbol"]
             price = float(event["price"])
-            if price <= 0:
-                raise ValueError("price must be positive")
+            volume = int(event["volume"])
+            if price <= 0 or volume <= 0:
+                raise ValueError("price and volume must be positive")
         except (ValueError, KeyError, TypeError) as error:
             print(f"Skipped bad event: {error}")
             continue
 
-        simple_return, moving_average, volatility = update(symbol, price)
+        result = update(symbol, price, volume)
 
         line = f"{symbol:6} price={price:.2f}"
-        if simple_return is not None:
-            line += f"  return={simple_return:+.3%}"
-        if moving_average is not None:
-            line += f"  MA={moving_average:.2f}"
-        if volatility is not None:
-            line += f"  vol={volatility:.3%}"
+        if "return" in result:
+            line += f"  ret={result['return']:+.3%}  log={result['log_return']:+.3%}"
+        if "ma" in result:
+            line += f"  MA={result['ma']:.2f}"
+        if "volatility" in result:
+            line += f"  vol={result['volatility']:.3%}"
+        if result.get("spike"):
+            line += f"  SPIKE x{result['volume_ratio']:.1f}"
         print(line)
 except KeyboardInterrupt:
     print("Stopping")
