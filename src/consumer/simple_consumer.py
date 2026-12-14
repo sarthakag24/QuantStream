@@ -7,7 +7,7 @@ consumer = Consumer({
     "auto.offset.reset": "earliest",
 })
 
-consumer.subscribe(["test"])
+consumer.subscribe(["stock_prices"])
 
 try:
     while True:
@@ -17,7 +17,7 @@ try:
         if message.error():
             print(f"Error: {message.error()}")
             continue
-        print(message.value().decode("utf-8"))
+        print(f"partition {message.partition()}: {message.value().decode('utf-8')}")
 except KeyboardInterrupt:
     print("Stopping")
 finally:
