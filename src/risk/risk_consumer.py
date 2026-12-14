@@ -5,6 +5,7 @@ from confluent_kafka import Consumer
 
 from portfolio import HOLDINGS, value_and_pnl
 from var import historical_var
+from drawdown import update_drawdown
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
@@ -17,6 +18,7 @@ consumer.subscribe(["market_events"])
 latest_prices = {}
 returns = deque(maxlen=100)  # recent portfolio returns
 previous_value = None
+peak, max_drawdown = 0, 0
 
 try:
     while True:
@@ -45,6 +47,9 @@ try:
         previous_value = value
 
         line = f"value={value:,.2f}  P&L={pnl:+,.2f}"
+        peak, max_drawdown = update_drawdown(value, peak, max_drawdown)
+        line += f"  maxDD={max_drawdown:.3%}"
+
         var = historical_var(returns, value)
         if var is not None:
             line += f"  95% one-step VaR={var:,.2f}"
