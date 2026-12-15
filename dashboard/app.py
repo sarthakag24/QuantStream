@@ -143,14 +143,19 @@ def system_monitoring():
         st.success(f"Data is fresh: last event {age:.0f} seconds ago.")
     else:
         st.warning(f"No new events for {age / 60:.0f} minutes. Is the producer running?")
-    st.caption("Throughput, latency and consumer lag will be added in Phase 11.")
 
-
-if page == "Market Overview":
-    market_overview()
-elif page == "Stock Analytics":
-    stock_analytics()
-elif page == "Portfolio Risk":
-    portfolio_risk()
-else:
-    system_monitoring()
+    lag = get("/lag")
+    if lag is None:
+        st.warning("Consumer lag unavailable. Is Kafka running?")
+    else:
+        st.metric("Dead-lettered messages", lag["dead_letters"])
+        frame = pd.DataFrame(lag["groups"])
+        summary = frame.groupby(["group", "topic"], as_index=False)["lag"].sum()
+        st.subheader("Consumer lag (messages waiting to be processed)")
+        st.dataframe(summary, width="stretch")
+        st.plotly_chart(
+            px.bar(summary, x="group", y="lag", color="topic",
+                   title="Lag per consumer group"),
+            width="stretch",
+        )
+    st.caption("Throughput and latency will be added in Phase 11.")

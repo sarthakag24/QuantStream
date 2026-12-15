@@ -52,6 +52,7 @@ try:
 
         result = value_and_pnl(latest_prices)
         if result is None or symbol not in HOLDINGS:
+            consumer.store_offsets(message=message)  # nothing to save, but handled
             continue
 
         value, pnl = result

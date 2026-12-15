@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-
+from confluent_kafka import KafkaException
 from fastapi import FastAPI, HTTPException
 from psycopg.rows import dict_row
 
@@ -9,6 +9,7 @@ sys.path.append(str(SRC / "database"))
 sys.path.append(str(SRC / "risk"))
 from db import connect
 from portfolio import HOLDINGS
+from kafka_lag import consumer_lag, dead_letter_count
 
 app = FastAPI(title="QuantStream API")
 
@@ -124,3 +125,13 @@ def system_metrics():
                 AS seconds_since_last_event
         """
     )[0]
+
+
+
+@app.get("/lag")
+def lag():
+    """How far behind each consumer group is, plus dead-letter count."""
+    try:
+        return {"groups": consumer_lag(), "dead_letters": dead_letter_count()}
+    except KafkaException as error:
+        raise HTTPException(status_code=503, detail=f"Kafka unreachable: {error}")
