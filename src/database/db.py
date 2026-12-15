@@ -1,5 +1,5 @@
 import os
-
+import time
 import psycopg
 from dotenv import load_dotenv
 
@@ -65,3 +65,36 @@ def save_risk(conn, value, pnl, max_drawdown, var_95, volatility):
         """,
         (value, pnl, max_drawdown, var_95, volatility),
     )
+
+
+
+class ResilientConnection:
+    """Keeps a database connection and retries when the database is down."""
+
+    def __init__(self, max_retries=5):
+        self.max_retries = max_retries
+        self.connection = None
+
+    def call(self, save_function, *args):
+        """Run save_function(connection, *args), retrying if the database is down."""
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                if self.connection is None:
+                    self.connection = connect()
+                return save_function(self.connection, *args)
+            except (psycopg.OperationalError, psycopg.InterfaceError) as error:
+                wait = 2 ** attempt  # 2, 4, 8, 16, 32 seconds
+                print(f"Database unavailable ({type(error).__name__}). "
+                      f"Retry {attempt}/{self.max_retries} in {wait}s")
+                self.close()
+                time.sleep(wait)
+        raise RuntimeError("Database still unavailable. Stopping so Kafka "
+                           "redelivers after restart.")
+
+    def close(self):
+        try:
+            if self.connection is not None:
+                self.connection.close()
+        except psycopg.Error:
+            pass
+        self.connection = None

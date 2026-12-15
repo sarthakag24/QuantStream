@@ -7,15 +7,16 @@ from confluent_kafka import Consumer
 from indicators import update
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "database"))
-from db import connect, save_analytics
+from db import ResilientConnection, save_analytics
 
-connection = connect()
+database = ResilientConnection()
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
     "broker.address.family": "v4",
     "group.id": "analytics-team",
     "auto.offset.reset": "earliest",
+    "enable.auto.offset.store": False,  # we mark messages as done ourselves
 })
 consumer.subscribe(["market_events"])
 
@@ -40,7 +41,7 @@ try:
             continue
 
         result = update(symbol, price, volume)
-        save_analytics(connection, event, result)
+        database.call(save_analytics, event, result)
 
         line = f"{symbol:6} price={price:.2f}"
         if "return" in result:
@@ -52,8 +53,9 @@ try:
         if result.get("spike"):
             line += f"  SPIKE x{result['volume_ratio']:.1f}"
         print(line)
+        consumer.store_offsets(message=message)  # done: safe to commit
 except KeyboardInterrupt:
     print("Stopping")
 finally:
     consumer.close()
-    connection.close()
+    database.close()
