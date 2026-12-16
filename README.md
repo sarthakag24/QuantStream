@@ -39,6 +39,12 @@ flowchart LR
 - **Reliability:** manual offset handling (at-least-once), idempotent inserts (`ON CONFLICT DO NOTHING`), retry with exponential backoff when the database is down, and a dead-letter topic for bad messages.
 - **Monitoring:** consumer lag and dead-letter count in the API and dashboard.
 
+## Screenshots
+
+![Market Overview](docs/market-overview.png)
+![Portfolio Risk](docs/portfolio-risk.png)
+![System Monitoring](docs/system-monitoring.png)
+
 ## Run it
 
 Requirements: Python 3.14, Docker Desktop.
@@ -55,7 +61,14 @@ Create a `.env` file in the project root (never commit it):
 POSTGRES_PASSWORD=choose-a-password
 ```
 
-Create the database tables once, after the containers are up (see `src/database/schema.sql`). Then start everything:
+Start the containers and create the database tables once:
+
+```powershell
+docker compose up -d
+Get-Content src\database\schema.sql | docker exec -i postgres psql -U quant -d quantstream
+```
+
+Then start everything:
 
 ```powershell
 python run_all.py
@@ -90,10 +103,6 @@ Findings:
 - The pipeline sustains about **100 to 117 events/s** end to end. Above that, events queue and latency grows.
 - Likely cause (not profiled): the storage consumer commits one database insert per message. Batching inserts would raise the limit.
 - No events were lost in any run.
-
-## Screenshots
-
-_Add screenshots here: Market Overview, Portfolio Risk, System Monitoring._
 
 ## Limitations
 
