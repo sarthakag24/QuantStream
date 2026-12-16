@@ -159,3 +159,14 @@ def system_monitoring():
             width="stretch",
         )
     st.caption("Throughput and latency will be added in Phase 11.")
+
+    
+
+if page == "Market Overview":
+    market_overview()
+elif page == "Stock Analytics":
+    stock_analytics()
+elif page == "Portfolio Risk":
+    portfolio_risk()
+else:
+    system_monitoring()
